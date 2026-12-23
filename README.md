@@ -1,170 +1,45 @@
-# 🌙 Talking to the Moon
+# VibeMatch
 
-> “When you talk to the moon, it listens.”
->
-> A Flask web application that analyzes user emotions using Google Gemini AI
-> and recommends mood-based music with personalized comfort messages.
+**A music recommendation demo built with React and FastAPI.**
 
----
+VibeMatch translates free-form emotional language into a five-dimensional mood embedding, retrieves aligned tracks, and applies diversity-aware reranking to create recommendations that feel coherent without becoming repetitive.
 
-## 📌 Overview
+## Highlights
 
-**Talking to the Moon** is a full-stack web application that:
+- Nuanced modeling across valence, energy, warmth, nostalgia, and intensity
+- Hybrid retrieval combining vector cosine similarity and semantic tag overlap
+- Maximal Marginal Relevance-inspired diversity reranking
+- Explainable match scores and aligned emotional dimensions
+- Interactive Vibe Map built in React
 
-1. Accepts user text input
-2. Uses Google Gemini API (LLM-based inference) to classify emotional tone
-3. Recommends music based on detected mood
-4. Displays a comfort message
-5. Stores user history for logged-in users
+## Architecture
 
-The application demonstrates integration of:
+`React + TypeScript → FastAPI → Mood encoder → Hybrid ranker → MMR reranker`
 
-- LLM-based emotion classification
-- User authentication
-- Database persistence
-- Dynamic template rendering
+Try “nostalgic night drive”. A small English keyword dictionary maps recognized words to five mood dimensions. The ranker compares them with 12 hand-tagged tracks and selects six. Scores reflect similarity, not listener approval. No trained model, API key or audio files are required.
 
----
-
-## ✨ Features
-
-- 🔍 **Emotion Detection**  
-  Classifies text into one of:  
-  `happy`, `sad`, `angry`, `calm`, `anxious`, `hopeful`, `bored`
-
-- 🎵 **Mood-Based Music Recommendation**  
-  Plays local audio files based on emotional state
-
-- 💬 **Comfort Messaging**  
-  Displays a customized supportive message
-
-- 👤 **User Authentication**
-  - Register
-  - Login
-  - Logout
-
-- 📜 **Playlist History**
-  - Stores past emotional states
-  - Displays recommendation history
-
----
-
-## 🛠 Tech Stack
-
-| Technology | Purpose |
-|------------|----------|
-| **Python (Flask)** | Backend web framework |
-| **SQLite3** | Persistent data storage |
-| **Google Gemini API** | Emotion classification |
-| **Jinja2** | Template rendering |
-| **Flask-Session** | Server-side session management |
-| **HTML / CSS / JS** | Frontend interface |
-
----
-
-## 🗂 Project Structure
-
-MiniWebApplication/
-│
-├── app.py
-├── helpers.py
-├── schema.sql
-├── requirements.txt
-├── .env.example
-├── .gitignore
-│
-├── templates/
-│ ├── layout.html
-│ ├── index.html
-│ ├── login.html
-│ ├── register.html
-│ ├── result.html
-│ └── playlist.html
-│
-└── static/
-├── style.css
-├── scripts.js
-└── music/
-
-
-
----
-
-## 🔐 Security Considerations
-
-- Passwords are hashed using `werkzeug.security`
-- Session data is stored server-side
-- API keys are loaded from environment variables
-- Emotion output is restricted to a fixed whitelist
-- Fallback logic ensures safe handling of unexpected model responses
-- SQL queries use parameterized statements to prevent SQL injection
-
----
-
-## 🗄 Database Schema
-
-### users
-- id (INTEGER, primary key)
-- username (TEXT, unique)
-- password_hash (TEXT)
-- created_at (TEXT)
-
-### songs
-- id (INTEGER, primary key)
-- user_id (INTEGER, foreign key → users.id)
-- title (TEXT)
-- emotion (TEXT)
-- created_at (TEXT)
-
----
-
-## 🚀 Running Locally
-
-### 1️⃣ Install dependencies
+## Run locally
 
 ```bash
+python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
+cd frontend && npm install && npm run build && cd ..
+uvicorn backend.main:app --reload
 ```
 
-### 2️⃣ Set environment variables
+Open `http://127.0.0.1:8000`. API docs are available at `/docs`.
 
-Mac / Linux:
+## Test
 
-export GEMINI_API_KEY="your_api_key"
-export SECRET_KEY="a_random_secret_key"
-export PORT=8000
+```bash
+python -m pytest
+```
 
-Windows PowerShell:
+**Stack:** React · TypeScript · Vite · Recharts · FastAPI · Python · pytest
 
-$env:GEMINI_API_KEY="your_api_key"
-$env:SECRET_KEY="a_random_secret_key"
-$env:PORT="8000"
+## Roadmap
 
-
-### 3️⃣ Run the application
-
-python app.py
-
-
-Visit:
-http://127.0.0.1:8000
-
-
-## 🔮 Future Improvements
-
-Deploy to cloud platform (Render / Fly.io)
-
-Replace SQLite with PostgreSQL
-
-Add user profile settings
-
-Improve UI/UX design
-
-Add visualization for mood history
-
-
-
-## 👩‍💻 Author
-
-Naomi Li
-2026
+- Spotify audio-feature ingestion and playlist export
+- Sentence-transformer embeddings and FAISS retrieval
+- Offline ranking evaluation with Precision@K, diversity, and coverage
+- Preference learning from skips and saves

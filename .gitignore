@@ -5,3 +5,7 @@ talking.db
 *.db
 .DS_Store
 flask_session/
+.venv/
+frontend/node_modules/
+frontend/dist/
+.pytest_cache/
