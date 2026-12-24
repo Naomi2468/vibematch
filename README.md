@@ -1,72 +1,92 @@
 # VibeMatch
 
-**A music recommendation demo built with React and FastAPI.**
+## Overview
 
-VibeMatch translates free-form emotional language into a five-dimensional mood embedding, retrieves aligned tracks, and applies diversity-aware reranking to create recommendations that feel coherent without becoming repetitive.
+VibeMatch turns a mood description in **English or Chinese** into a six-track playlist with a title and cover. Explore why each local track fits, swap songs, and export the finished mix to Spotify.
 
-## Highlights
+## Demo
 
-- Nuanced modeling across valence, energy, warmth, nostalgia, and intensity
-- Hybrid retrieval combining vector cosine similarity and semantic tag overlap
-- Maximal Marginal Relevance-inspired diversity reranking
-- Explainable match scores and aligned emotional dimensions
-- Interactive Vibe Map built in React
+After [starting the app locally](#getting-started), open [VibeMatch](http://127.0.0.1:8000/). The core experience runs without an API key or Spotify account.
+
+1. Enter *a nostalgic night drive with a little energy* and select **Match my vibe**.
+2. Compare the **Vibe Map** with each track's match explanation. Swap a track or save a favorite.
+3. Rename the playlist, choose a **Cover Style**, and download the cover and track list.
+
+![Eight scenes from the Cinematic cover collection, including a misty lake, a rainy city and a sunrise](frontend/src/art/0.png)
+
+## Key Features
+
+- **Explainable recommendations** — Each local pick shows a similarity score and its two closest mood dimensions.
+- **Spotify discovery** — Search the live catalog, view album art, and open the exact recording. Export your selections as a private playlist with a custom cover.
+- **Cover design** — Choose from 48 illustrations across six styles. Change the style to keep the scene, or select **Next artwork** to explore another. The browser overlays the title and exports a 640 × 640 JPEG.
+- **Optional Gemini integration** — Analyze free-form descriptions or generate a custom image. The two features work independently.
 
 ## Architecture
 
-`React + TypeScript → FastAPI → Mood encoder → Hybrid ranker → MMR reranker`
+| Stage | How it works |
+| --- | --- |
+| Mood analysis | FastAPI maps keywords to valence, energy, warmth, nostalgia, and intensity. With Gemini enabled, the server validates a structured mood profile and falls back to local analysis on failure. |
+| Local ranking | The ranker combines normalized distance (65%), cosine similarity (21%), and tag overlap (14%) across 36 curated tracks. |
+| Diversity | An MMR-inspired reranker penalizes tracks similar to earlier picks and genres already represented in the mix. |
+| Spotify discovery | A separate browser flow interleaves results from up to three genre searches and defers repeated artists. |
+| Export | The browser uses Spotify OAuth with PKCE. It preserves Spotify track IDs for live picks and matches local picks by title and artist. |
 
-Try “nostalgic night drive” or “下雨天想安静学习”. English and Chinese keywords map to five mood dimensions. Local ranking blends distance, cosine similarity and tags with a penalty for repeated genres across 36 curated tracks. Scores reflect similarity, not listener approval.
+## Tech Stack
 
-**Connect & discover on Spotify** searches up to three mood-related genres, interleaves their results and defers repeated artists. The browser requests only track metadata. Live picks link to the exact recordings and keep their Spotify IDs through swaps and export. Hearts save tracks in this browser only. Local picks link to Spotify search and use initials until you switch to live discovery.
+| Layer | Technologies |
+| --- | --- |
+| Frontend | React, TypeScript, Vite, Recharts, Canvas API |
+| Backend | Python, FastAPI, Pydantic |
+| Integrations | Spotify Web API, Gemini API |
+| Tests | pytest, Node.js test runner |
 
-## Run locally
+## Getting Started
+
+Use Python 3.11+ and Node.js 24 with npm. Run these commands on macOS or Linux.
 
 ```bash
-python3 -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
-cd frontend && npm install && npm run build && cd ..
-uvicorn backend.main:app --reload
+git clone https://github.com/Naomi2468/vibematch.git
+cd vibematch
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+npm --prefix frontend ci
+npm --prefix frontend run build
+python -m uvicorn backend.main:app --reload --no-access-log
 ```
 
-Open `http://127.0.0.1:8000`. API docs are available at `/docs`.
+Open [the app](http://127.0.0.1:8000/) or explore the [API documentation](http://127.0.0.1:8000/docs).
 
-## Optional Gemini analysis
+<details>
+<summary>Connect Spotify</summary>
 
-Set `GEMINI_API_KEY` in the server environment or a git-ignored `.env` in the repository root. Never expose this key through Vite. Refresh the page, opt into Gemini AI and submit a mood. Only the mood text and the fixed analysis instructions/schema go to Google. API usage may be billed. No Spotify data is included.
+1. Register an app in the [Spotify Developer Dashboard](https://developer.spotify.com/dashboard) with the exact redirect URI `http://127.0.0.1:8000/`, including the trailing slash.
+2. Enter the public Client ID in **Spotify setup**, or set `VITE_SPOTIFY_CLIENT_ID` before building. Keep client secrets out of the frontend.
+3. Select **Connect to export this mix** to keep local picks or **Connect & discover on Spotify** to replace them with catalog results. Review the mix and select **Save private playlist to Spotify**.
 
-The POST endpoint validates structured responses from `gemini-3.1-flash-lite` before using the five mood scores for local ranking, three genres for Spotify search, and a title and hue for the Canvas artwork. Missing keys, invalid responses and timeouts fall back to local recommendations. Unknown inputs get a labeled discovery mix. Host locally or add authentication and request limits before exposing a paid endpoint.
+The app requests `playlist-modify-private` and `ugc-image-upload`. The draft and PKCE verifier stay in session storage during sign-in. The access token stays in memory. Favorites are local to the browser.
 
-## Cover artwork
+</details>
 
-The default **Cover Style** picker uses 48 pre-generated illustrations across six styles. Mood tags or the nearest five-dimensional mood profile select a scene. Switch styles to keep that scene, or use **Next artwork** to browse the eight scenes. The browser composites the title and exports a JPEG without calling an image API. A gradient is available if artwork fails to load.
+<details>
+<summary>Enable Gemini</summary>
 
-For an optional custom image, expand **Custom AI cover**, choose a Gemini style and click **Generate AI cover**. This sends the mood, editable title and style to Gemini 3.1 Flash Image using the server key. Each request may incur charges. Access to the text model does not guarantee image quota. The mood analysis checkbox controls text analysis only. Generated images do not update when the title changes.
+Set `GEMINI_API_KEY` in the server environment or the git-ignored `.env` file at the repository root. Restart the server and refresh the page. Never prefix this key with `VITE_`.
 
-The browser converts the square artwork to a 640 × 640 JPEG under Spotify's Base64 payload limit. You can switch between the generated artwork and the original local design before export. Changing the style alone does not spend quota. The image endpoint is restricted to same-origin loopback requests.
+- **Gemini AI** sends the mood description to Google for analysis. Spotify data stays out of the request.
+- **Generate AI cover** sends the mood, title, and style to Google. The image endpoint accepts only same-origin requests on the local machine.
 
-## Spotify export
+API requests may incur charges. Image generation requires separate quota. Browsing the built-in covers uses no image API calls. Add authentication and rate limits before exposing paid endpoints publicly.
 
-Generate a mix to preview a mood-based name and a 640 × 640 JPEG cover. Editing the title redraws the cover. Both the artwork and a text track list can be downloaded without an account.
+</details>
 
-1. Register a Web API app in the [Spotify Dashboard](https://developer.spotify.com/dashboard). For the local server, add `http://127.0.0.1:8000/` as a redirect URI, including the trailing slash. Use the same address to open VibeMatch.
-2. Enter the public Client ID in **Spotify setup**. For a hosted build, set `VITE_SPOTIFY_CLIENT_ID` before building and register the exact HTTPS root URL. Never put a client secret in the frontend.
-3. Choose **Connect to export this mix** to keep your local picks, or **Connect & discover on Spotify** to replace them with catalog results. Then click **Save private playlist to Spotify**. Local tracks are matched by title and artist. If an export is interrupted, check Spotify before trying again.
+## Testing
 
-The client uses authorization code flow with PKCE and requests `playlist-modify-private` and `ugc-image-upload`. The draft and verifier live in session storage during sign-in. The access token stays in memory. Disable request URL logging to avoid recording mood queries or callback codes.
-
-## Test
+From the repository root with the virtual environment active, run:
 
 ```bash
-python -m pytest
+python -m pytest -q
 node --test frontend/spotify.test.mjs
 ```
 
-**Stack:** React · TypeScript · Vite · Recharts · FastAPI · Python · pytest
-
-## Roadmap
-
-- Audio-feature ingestion
-- Sentence-transformer embeddings and FAISS retrieval
-- Offline ranking evaluation with Precision@K, diversity, and coverage
-- Preference learning from skips and saves
+The tests cover local recommendations, Gemini response validation and fallbacks, cover handling, and Spotify discovery and export with mocked requests.
