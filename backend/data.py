@@ -144,3 +144,100 @@ TRACKS = [
         "tags": ["love", "gentle", "acoustic", "morning"],
     },
 ]
+
+# Editorial profiles, in valence, energy, warmth, nostalgia, intensity order.
+PROFILES = [
+    (
+        "Ambient",
+        (0.56, 0.12, 0.56, 0.36, 0.12),
+        "calm focused peaceful",
+        [
+            ("An Ending (Ascent)", "Brian Eno"),
+            ("A Walk", "Tycho"),
+            ("Ambre", "Nils Frahm"),
+        ],
+    ),
+    (
+        "Folk",
+        (0.6, 0.26, 0.89, 0.74, 0.32),
+        "romantic nostalgic rain",
+        [
+            ("Heartbeats", "José González"),
+            ("Northern Sky", "Nick Drake"),
+            ("Like Real People Do", "Hozier"),
+        ],
+    ),
+    (
+        "Disco",
+        (0.93, 0.86, 0.79, 0.55, 0.66),
+        "happy joy dance",
+        [
+            ("September", "Earth, Wind & Fire"),
+            ("Le Freak", "CHIC"),
+            ("Dancing Queen", "ABBA"),
+        ],
+    ),
+    (
+        "Rock",
+        (0.25, 0.92, 0.22, 0.32, 0.96),
+        "angry anxious running",
+        [
+            ("Uprising", "Muse"),
+            ("Numb", "Linkin Park"),
+            ("The Pretender", "Foo Fighters"),
+        ],
+    ),
+    (
+        "Dream Pop",
+        (0.31, 0.36, 0.55, 0.94, 0.47),
+        "night lonely nostalgic",
+        [
+            ("Space Song", "Beach House"),
+            ("Fade Into You", "Mazzy Star"),
+            ("Apocalypse", "Cigarettes After Sex"),
+        ],
+    ),
+    (
+        "Piano",
+        (0.25, 0.15, 0.48, 0.76, 0.44),
+        "sad lonely tired",
+        [
+            ("The Night We Met", "Lord Huron"),
+            ("Skinny Love", "Birdy"),
+            ("Another Love", "Tom Odell"),
+        ],
+    ),
+    (
+        "Soul",
+        (0.77, 0.48, 0.95, 0.46, 0.44),
+        "hopeful romantic soft",
+        [
+            ("Beyond", "Leon Bridges"),
+            ("Put Your Records On", "Corinne Bailey Rae"),
+            ("Best Part", "Daniel Caesar"),
+        ],
+    ),
+    (
+        "Electronic",
+        (0.68, 0.76, 0.38, 0.52, 0.72),
+        "night running dance",
+        [("A Moment Apart", "ODESZA"), ("Glue", "Bicep"), ("Strobe", "deadmau5")],
+    ),
+]
+for genre, values, tags, songs in PROFILES:
+    for title, artist in songs:
+        TRACKS.append(
+            dict(
+                id=len(TRACKS) + 1,
+                title=title,
+                artist=artist,
+                genre=genre,
+                tags=tags.split(),
+                **dict(
+                    zip(
+                        ("valence", "energy", "warmth", "nostalgia", "intensity"),
+                        values,
+                    )
+                ),
+            )
+        )

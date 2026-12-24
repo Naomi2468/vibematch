@@ -28,30 +28,68 @@ def cosine(a, b):
     )
 
 
+LEXICON.update(
+    dance=(0.86, 0.9, 0.57, 0.32, 0.76), running=(0.72, 0.94, 0.44, 0.26, 0.86)
+)
+LEXICON["bored"] = (0.48, 0.32, 0.57, 0.36, 0.25)
+ALIASES = {
+    "bored": "无聊 没意思 发呆 百无聊赖 boredom boring restless uninspired",
+    "happy": "开心 快乐 高兴 happy cheerful",
+    "joy": "兴奋 excited",
+    "calm": "安静 平静 放松 舒缓 chill relaxing quiet relaxed",
+    "sad": "伤心 难过 失落 悲伤 depressed empty melancholy",
+    "lonely": "孤独 寂寞 alone missing",
+    "nostalgic": "怀旧 回忆 想念 怀念 nostalgia miss memories",
+    "night": "夜晚 晚上 深夜 midnight",
+    "focused": "专注 学习 工作 focus study studying coding",
+    "rain": "雨 rainy raining",
+    "romantic": "浪漫 恋爱 love tender",
+    "tired": "疲惫 累了 睡眠 sleep sleepy exhausted",
+    "anxious": "焦虑 紧张 stressed nervous",
+    "angry": "生气 愤怒 mad furious",
+    "hopeful": "希望 治愈 healing optimistic",
+    "running": "跑步 健身 workout energetic",
+    "dance": "跳舞 派对 party dancing",
+}
+
+
 def analyze(text):
-    words = set(re.findall(r"[a-z']+", text.lower()))
-    hits = [(w, LEXICON[w]) for w in words if w in LEXICON]
+    lower = text.lower()
+    words = set(re.findall(r"[a-z']+", lower))
+    for signal, aliases in ALIASES.items():
+        if any(a in words if a.isascii() else a in lower for a in aliases.split()):
+            words.add(signal)
+    hits = [(w, LEXICON[w]) for w in sorted(words) if w in LEXICON]
     vectors = [v for _, v in hits] or [(0.5, 0.45, 0.55, 0.45, 0.4)]
     values = [round(sum(v[i] for v in vectors) / len(vectors), 2) for i in range(5)]
     return dict(zip(DIMS, values)), [w for w, _ in hits]
 
 
-def recommend(text, limit=6):
-    mood, signals = analyze(text)
+def recommend(text, limit=6, profile=None):
+    if profile:
+        mood = {d: getattr(profile, d) for d in DIMS}
+        signals = [profile.signal]
+    else:
+        mood, signals = analyze(text)
     query = [mood[d] for d in DIMS]
     candidates = []
     for track in TRACKS:
         vector = [track[d] for d in DIMS]
-        score = 0.86 * cosine(query, vector) + 0.14 * len(
-            set(signals) & set(track["tags"])
-        ) / max(len(signals), 1)
+        distance = math.dist(query, vector) / math.sqrt(len(DIMS))
+        score = (
+            0.65 * (1 - distance)
+            + 0.21 * cosine(query, vector)
+            + 0.14 * len(set(signals) & set(track["tags"])) / max(len(signals), 1)
+        )
         candidates.append((score, track, vector))
     selected = []
     while candidates and len(selected) < limit:
         best = max(
             candidates,
             key=lambda row: (
-                row[0] - 0.12 * max((cosine(row[2], x[2]) for x in selected), default=0)
+                row[0]
+                - 0.12 * max((cosine(row[2], x[2]) for x in selected), default=0)
+                - 0.075 * sum(row[1]["genre"] == x[1]["genre"] for x in selected)
             ),
         )
         candidates.remove(best)
@@ -69,6 +107,7 @@ def recommend(text, limit=6):
         "query": text,
         "mood": mood,
         "signals": signals,
-        "recommendations": results,
-        "method": "hybrid mood-vector retrieval + MMR diversity reranking",
+        "recommendations": results[:6],
+        "alternatives": results[6:],
+        "method": "Local picks · mood similarity and genre diversity",
     }
