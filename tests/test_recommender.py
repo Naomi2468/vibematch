@@ -1,5 +1,11 @@
 from backend.recommender import recommend
 
+def test_local_swap_pool_and_mixed_language():
+    result = recommend("雨天学习 nostalgic", 36)
+    assert set(result["signals"]) == {"rain","focused","nostalgic"}
+    assert len(result["recommendations"]) == 6
+    assert len({t["id"] for t in result["recommendations"] + result["alternatives"]}) == 36
+
 
 def test_ranked_and_diverse():
     result = recommend("nostalgic night drive", 4)
