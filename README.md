@@ -1,16 +1,20 @@
 # VibeMatch
 
+**[Try the live demo ↗](https://vibematch-37y2.onrender.com/)** · No account or API key required
+
 ## Overview
 
 VibeMatch turns a mood description in **English or Chinese** into a six-track playlist with a title and cover. Explore why each local track fits, swap songs, and export the finished mix to Spotify.
 
-## Demo
+## Live Demo
 
-After [starting the app locally](#getting-started), open [VibeMatch](http://127.0.0.1:8000/). The core experience runs without an API key or Spotify account.
+Open [VibeMatch](https://vibematch-37y2.onrender.com/) and choose a sample for an instant mix, or try your own mood.
 
 1. Enter *a nostalgic night drive with a little energy* and select **Match my vibe**.
 2. Compare the **Vibe Map** with each track's match explanation. Swap a track or save a favorite.
 3. Rename the playlist, choose a **Cover Style**, and download the cover and track list.
+
+The public demo ranks 36 curated tracks in your browser. Mood text stays on your device. Track links open Spotify search. [Run the full app locally](#getting-started) for Spotify catalog discovery, private playlist export, and optional Gemini features.
 
 ![Eight scenes from the Cinematic cover collection, including a misty lake, a rainy city and a sunrise](frontend/src/art/0.png)
 
@@ -90,3 +94,16 @@ node --test frontend/spotify.test.mjs
 ```
 
 The tests cover local recommendations, Gemini response validation and fallbacks, cover handling, and Spotify discovery and export with mocked requests.
+
+<details>
+<summary>Build the public demo</summary>
+
+The static build uses the Python ranker's public track catalog and bilingual vocabulary. The TypeScript ranker runs entirely in the browser. From the repository root, after installing dependencies, run the following commands and serve `frontend/dist` at the site root.
+
+```bash
+VITE_DEMO_DATA="$(python3 -m frontend.src.export_demo)" && \
+  test -n "$VITE_DEMO_DATA" && export VITE_DEMO_DATA && \
+  npm --prefix frontend run build
+```
+
+</details>
