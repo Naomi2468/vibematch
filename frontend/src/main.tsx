@@ -8,27 +8,203 @@ import {
   ResponsiveContainer,
 } from "recharts";
 import "./style.css";
+import Playlist, { auth, session } from "./Playlist";
+import { discover, identity, type Track } from "./spotify";
+const savedKey = "vibematch:saved";
+function TrackRow({ track: t, saved, toggle, swap, disabled }: any) {
+  const link = t.uri
+    ? "https://open.spotify.com/track/" + t.uri.split(":")[2]
+    : "https://open.spotify.com/search/" +
+      encodeURIComponent(t.title + " " + t.artist);
+  return (
+    <article>
+      <a
+        href={link}
+        target="_blank"
+        rel="noreferrer"
+        aria-label={"Open " + t.title + " on Spotify"}
+      >
+        {t.art ? (
+          <img src={t.art} alt={t.title + " album cover"} />
+        ) : (
+          <span className="tile">{t.title[0]}</span>
+        )}
+      </a>
+      <div>
+        <h3>{t.title}</h3>
+        <p>{t.artist}</p>
+        <small>
+          {t.uri ? t.reason : t.genre + " · " + t.match + "% mood match"}
+        </small>
+        <div className="tools">
+          <a href={link} target="_blank" rel="noreferrer">
+            {t.uri ? "Spotify ↗" : "Find on Spotify ↗"}
+          </a>
+          {swap && (
+            <button
+              disabled={disabled}
+              onClick={swap}
+              aria-label={"Replace " + t.title}
+            >
+              ↻ Swap
+            </button>
+          )}
+        </div>
+      </div>
+      <button
+        className="heart"
+        aria-label={(saved ? "Unsave " : "Save ") + t.title}
+        aria-pressed={saved}
+        onClick={toggle}
+      >
+        {saved ? "♥" : "♡"}
+      </button>
+    </article>
+  );
+}
 const samples = [
   "quietly hopeful after a difficult week",
   "nostalgic night drive with a little energy",
   "calm rainy morning for deep focus",
 ];
 function App() {
-  const [error, setError] = useState("");
-  const [q, setQ] = useState(samples[0]),
-    [data, setData] = useState<any>(null),
+  const [enabled, setEnabled] = useState(false);
+  const [configured, setConfigured] = useState(false);
+  React.useEffect(() => {
+    fetch("/api/health", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((h) => setConfigured(!!h.ai_configured))
+      .catch(() => {});
+  }, []);
+  const [favorites, setFavorites] = useState<Track[]>(() => {
+    try {
+      return JSON.parse(localStorage.getItem(savedKey) || "[]");
+    } catch {
+      return [];
+    }
+  });
+  const [busy, setBusy] = useState(false),
+    [searching, setSearching] = useState(false),
+    [message, setMessage] = useState("");
+  function row(t: Track, i?: number) {
+    const saved = favorites.some((f) => identity(f) === identity(t));
+    return (
+      <TrackRow
+        key={identity(t)}
+        track={t}
+        saved={saved}
+        disabled={busy || searching || loading}
+        toggle={() => {
+          const next = saved
+            ? favorites.filter((f) => identity(f) !== identity(t))
+            : [t, ...favorites];
+          try {
+            localStorage.setItem(savedKey, JSON.stringify(next));
+            setFavorites(next);
+          } catch {
+            setMessage("Browser storage unavailable. Could not save changes.");
+          }
+        }}
+        swap={i === undefined ? null : () => swap(i)}
+      />
+    );
+  }
+  async function browse(base: any, token: string, slot?: number) {
+    setSearching(true);
+    setMessage("");
+    try {
+      const page = (base.page ?? -1) + 1;
+      const pool = await discover(token, base.signals, page, base.genres);
+      const history = new Set<string>(
+        base.history || base.recommendations.map(identity),
+      );
+      const fresh = pool.filter((t) => !history.has(identity(t)));
+      if (fresh.length < (slot === undefined ? 6 : 1)) {
+        setMessage(
+          "Not enough new Spotify matches. Your mix is unchanged. Try a different mood.",
+        );
+        return;
+      }
+      const picks =
+        slot === undefined
+          ? fresh.splice(0, 6)
+          : base.recommendations.map((t: Track, i: number) =>
+              i === slot ? fresh.shift() : t,
+            );
+      setData({
+        ...base,
+        live: true,
+        page,
+        history: [...history, ...picks.map(identity)],
+        recommendations: picks,
+        alternatives: fresh,
+        method: "Spotify · genre search and artist diversity",
+      });
+    } catch (e) {
+      setMessage(e instanceof Error ? e.message : "Spotify unavailable.");
+      if (String(e).includes("expired")) throw e;
+    } finally {
+      setSearching(false);
+    }
+  }
+  React.useEffect(() => {
+    if (auth?.draft?.browse)
+      session
+        ?.then((token) => token && browse(auth.draft.data, token))
+        .catch(() => {});
+  }, []);
+  async function swap(i: number) {
+    const [first, ...rest] = data.alternatives || [];
+    if (!first) {
+      const token = await session;
+      if (data.live && token)
+        await browse(data, token, i).catch(() =>
+          setMessage("Refresh and reconnect Spotify."),
+        );
+      else
+        setMessage(
+          "No more local picks. Try another mood or discover on Spotify.",
+        );
+      return;
+    }
+    setMessage("");
+    setData({
+      ...data,
+      history: [
+        ...(data.history || data.recommendations.map(identity)),
+        identity(first),
+      ],
+      alternatives: rest,
+      recommendations: data.recommendations.map((t: Track, n: number) =>
+        n === i ? first : t,
+      ),
+    });
+  }
+  const [error, setError] = useState(auth?.error || "");
+  const [q, setQ] = useState(auth?.draft?.data.query || samples[0]),
+    [data, setData] = useState<any>(auth?.draft?.data || null),
     [loading, setLoading] = useState(false);
   const run = async () => {
     setLoading(true);
     try {
       setError("");
-      const response = await fetch(`/api/recommend?q=${encodeURIComponent(q.trim())}`);
+      setMessage("");
+      const response = await fetch("/api/recommend", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ q: q.trim(), use_ai: enabled }),
+      });
       if (!response.ok) throw new Error();
       const result = await response.json();
-      if (!result.signals.length) {
-        setError("Try a mood like calm, hopeful, lonely or nostalgic.");
-        setData(null);
-      } else setData(result);
+      {
+        result.mixId = crypto.randomUUID();
+        setData(result);
+        const token = await session;
+        if (token)
+          await browse(result, token).catch(() =>
+            setMessage("Refresh and reconnect Spotify."),
+          );
+      }
     } catch {
       setData(null);
       setError("Could not load your matches. Please try again.");
@@ -58,12 +234,32 @@ function App() {
           <em>Find its sound.</em>
         </h1>
         <p className="lede">
-          Turn nuanced feelings into a playlist using interpretable mood
-          embeddings, hybrid retrieval, and diversity-aware ranking.
+          Get six tracks, a title and a custom cover for your mood. Save the mix
+          to Spotify as a private playlist.
         </p>
+        <label className="mode">
+          <input
+            type="checkbox"
+            checked={enabled}
+            disabled={!configured || loading}
+            onChange={(e) => setEnabled(e.target.checked)}
+          />{" "}
+          Gemini AI ·{" "}
+          {configured
+            ? "Send only this mood description to Google"
+            : "Local mode · Gemini key not configured"}
+        </label>
         <div className="search">
-          <textarea aria-label="Describe your mood in English" maxLength={300} value={q} onChange={(e) => setQ(e.target.value)} />
-          <button disabled={loading || q.trim().length < 2} onClick={run}>
+          <textarea
+            aria-label="Describe your mood in English or Chinese"
+            maxLength={300}
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+          />
+          <button
+            disabled={busy || searching || loading || !q.trim()}
+            onClick={run}
+          >
             {loading ? "Listening…" : "Match my vibe →"}
           </button>
         </div>
@@ -76,8 +272,36 @@ function App() {
           ))}
         </div>
       </section>
+      <details className="library">
+        <summary>♥ Saved tracks · {favorites.length}</summary>
+        <p>Saved in this browser only. Tap a heart to add or remove a track.</p>
+        <div className="tracks">{favorites.map((t) => row(t))}</div>
+      </details>
       {data && (
         <section className="results">
+          <p role="status" className="analysis">
+            {data.analysis === "gemini"
+              ? data.model +
+                " · " +
+                data.label +
+                " · " +
+                data.genres.join(" / ")
+              : (data.analysis && data.analysis !== "local"
+                  ? "Gemini unavailable (" + data.analysis + "). "
+                  : "") +
+                (data.signals.length
+                  ? "Local match · " + data.signals.join(" / ")
+                  : "No local mood match · Try this discovery mix instead.")}
+          </p>
+          <Playlist
+            configured={configured}
+            key={data.mixId || data.query}
+            data={data}
+            onBusy={setBusy}
+            searching={searching || loading}
+            onDiscover={browse}
+          />
+          {message && <p role="status">{message}</p>}
           <header>
             <div>
               <p className="eyebrow">YOUR VIBE PROFILE</p>
@@ -104,26 +328,11 @@ function App() {
               </ResponsiveContainer>
             </div>
             <div className="tracks">
-              {data.recommendations.map((t: any, i: number) => (
-                <article key={t.id}>
-                  <b>{String(i + 1).padStart(2, "0")}</b>
-                  <div>
-                    <h3>{t.title}</h3>
-                    <p>
-                      {t.artist} · {t.genre}
-                    </p>
-                    <small>{t.reason}</small>
-                  </div>
-                  <strong>{t.match}%</strong>
-                </article>
-              ))}
+              {data.recommendations.map((t: Track, i: number) => row(t, i))}
             </div>
           </div>
         </section>
       )}
-      <footer>
-        Built with React, FastAPI, interpretable embeddings & MMR reranking.
-      </footer>
     </main>
   );
 }
