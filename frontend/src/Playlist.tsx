@@ -3,7 +3,7 @@ import { callback, connect, exchange, publish } from "./spotify";
 import { generateCover, styles } from "./cover";
 import { looks, autoLook, matchScene, renderCover } from "./library";
 
-export const auth = callback();
+export const auth = import.meta.env.VITE_DEMO_DATA ? null : callback();
 export let session =
   auth?.code && !auth.error ? exchange(auth).catch(() => null) : null;
 function titleFor({ signals: s, mood: m, playlistName }: any) {
@@ -70,6 +70,7 @@ export default function Playlist({
   onBusy,
   searching,
   onDiscover,
+  demo,
   configured,
 }: any) {
   const savedArt = auth?.draft?.data === data ? auth.draft.art : null;
@@ -207,7 +208,8 @@ export default function Playlist({
       </figure>
       <div>
         <p className="eyebrow">
-          YOUR PRIVATE MIX · {data.recommendations.length} TRACKS
+          {demo ? "YOUR MIX" : "YOUR PRIVATE MIX"} ·{" "}
+          {data.recommendations.length} TRACKS
         </p>
         <input
           aria-label="Playlist name"
@@ -242,120 +244,128 @@ export default function Playlist({
             Next artwork →
           </button>
         </div>
-        <details>
-          <summary>Custom AI cover · May incur charges</summary>
-          <div className="art-tools">
-            <label>
-              Gemini style
-              <select
-                disabled={locked}
-                value={style}
-                onChange={(e) => setStyle(e.target.value)}
-              >
-                {styles.map((s) => (
-                  <option key={s}>{s}</option>
-                ))}
-              </select>
-            </label>
-            <button
-              disabled={!configured || locked || !name.trim()}
-              onClick={draw}
-            >
-              {drawing
-                ? "Generating…"
-                : art
-                  ? "Regenerate AI cover"
-                  : "Generate AI cover"}
-            </button>
-            {art && (
-              <button
-                className="restore"
-                disabled={locked}
-                onClick={() => setUseArt(!useArt)}
-              >
-                {useArt ? "Use local cover" : "Use AI cover"}
-              </button>
+        {!demo && (
+          <>
+            <details>
+              <summary>Custom AI cover · May incur charges</summary>
+              <div className="art-tools">
+                <label>
+                  Gemini style
+                  <select
+                    disabled={locked}
+                    value={style}
+                    onChange={(e) => setStyle(e.target.value)}
+                  >
+                    {styles.map((s) => (
+                      <option key={s}>{s}</option>
+                    ))}
+                  </select>
+                </label>
+                <button
+                  disabled={!configured || locked || !name.trim()}
+                  onClick={draw}
+                >
+                  {drawing
+                    ? "Generating…"
+                    : art
+                      ? "Regenerate AI cover"
+                      : "Generate AI cover"}
+                </button>
+                {art && (
+                  <button
+                    className="restore"
+                    disabled={locked}
+                    onClick={() => setUseArt(!useArt)}
+                  >
+                    {useArt ? "Use local cover" : "Use AI cover"}
+                  </button>
+                )}
+              </div>
+              <small>
+                {configured
+                  ? "Each generation sends your mood, title and style to Google and may incur a charge."
+                  : "Set up Gemini to generate artwork."}
+              </small>
+              {artError && <p role="alert">{artError}</p>}
+            </details>
+            {!ready && !url && !import.meta.env.VITE_SPOTIFY_CLIENT_ID && (
+              <details className="spotify-setup">
+                <summary>Spotify setup</summary>
+                <p>
+                  Register <code>{location.origin}/</code> in the{" "}
+                  <a
+                    href="https://developer.spotify.com/dashboard"
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    Spotify Dashboard
+                  </a>
+                  . Enter the public Client ID only.
+                </p>
+                <input
+                  aria-label="Spotify Client ID"
+                  placeholder="Client ID"
+                  value={client}
+                  onChange={(e) => setClient(e.target.value)}
+                />
+              </details>
             )}
-          </div>
-          <small>
-            {configured
-              ? "Each generation sends your mood, title and style to Google and may incur a charge."
-              : "Set up Gemini to generate artwork."}
-          </small>
-          {artError && <p role="alert">{artError}</p>}
-        </details>
-        {!ready && !url && !import.meta.env.VITE_SPOTIFY_CLIENT_ID && (
-          <details className="spotify-setup">
-            <summary>Spotify setup</summary>
-            <p>
-              Register <code>{location.origin}/</code> in the{" "}
-              <a
-                href="https://developer.spotify.com/dashboard"
-                target="_blank"
-                rel="noreferrer"
-              >
-                Spotify Dashboard
-              </a>
-              . Enter the public Client ID only.
-            </p>
-            <input
-              aria-label="Spotify Client ID"
-              placeholder="Client ID"
-              value={client}
-              onChange={(e) => setClient(e.target.value)}
-            />
-          </details>
+          </>
         )}
         <div className="actions">
-          <button
-            disabled={busy || searching || drawing}
-            onClick={(e) => {
-              if (!ready && !/^[a-z0-9]{32}$/i.test(client.trim())) {
-                const setup = e.currentTarget
-                  .closest(".mix")
-                  ?.querySelector<HTMLDetailsElement>(".spotify-setup");
-                if (setup) setup.open = true;
-                setNote("Enter your Spotify Client ID first.");
-                return;
-              }
-              save(true);
-            }}
-          >
-            {searching
-              ? "Searching…"
-              : !ready
-                ? "Connect & discover on Spotify"
-                : data.live
-                  ? "New Spotify picks"
-                  : "Discover on Spotify"}
-          </button>
-          {url ? (
-            <a href={url} target="_blank" rel="noreferrer">
-              Open in Spotify ↗
-            </a>
-          ) : (
-            <button
-              disabled={locked || pending || !name.trim()}
-              onClick={(e) => {
-                if (!ready && !/^[a-z0-9]{32}$/i.test(client.trim())) {
-                  const details = e.currentTarget
-                    .closest(".mix")
-                    ?.querySelector<HTMLDetailsElement>(".spotify-setup");
-                  if (details) details.open = true;
-                  setNote(
-                    "Enter your Spotify app’s public Client ID to connect.",
-                  );
-                  return;
-                }
-                save();
-              }}
-            >
-              {busy
-                ? "Working…"
-                : ready
-                  ? "Save private playlist to Spotify"
-                  : "Connect to export this mix"}
-            </button>
+          {!demo && (
+            <>
+              <button
+                disabled={busy || searching || drawing}
+                onClick={(e) => {
+                  if (!ready && !/^[a-z0-9]{32}$/i.test(client.trim())) {
+                    const setup = e.currentTarget
+                      .closest(".mix")
+                      ?.querySelector<HTMLDetailsElement>(".spotify-setup");
+                    if (setup) setup.open = true;
+                    setNote("Enter your Spotify Client ID first.");
+                    return;
+                  }
+                  save(true);
+                }}
+              >
+                {searching
+                  ? "Searching…"
+                  : !ready
+                    ? "Connect & discover on Spotify"
+                    : data.live
+                      ? "New Spotify picks"
+                      : "Discover on Spotify"}
+              </button>
+              {url ? (
+                <a href={url} target="_blank" rel="noreferrer">
+                  Open in Spotify ↗
+                </a>
+              ) : (
+                <button
+                  disabled={locked || pending || !name.trim()}
+                  onClick={(e) => {
+                    if (!ready && !/^[a-z0-9]{32}$/i.test(client.trim())) {
+                      const details = e.currentTarget
+                        .closest(".mix")
+                        ?.querySelector<HTMLDetailsElement>(".spotify-setup");
+                      if (details) details.open = true;
+                      setNote(
+                        "Enter your Spotify app’s public Client ID to connect.",
+                      );
+                      return;
+                    }
+                    save();
+                  }}
+                >
+                  {busy
+                    ? "Working…"
+                    : ready
+                      ? "Save private playlist to Spotify"
+                      : "Connect to export this mix"}
+                </button>
+              )}
+            </>
           )}
           <a
             download="VibeMatch.jpg"

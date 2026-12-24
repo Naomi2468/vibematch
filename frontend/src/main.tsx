@@ -10,6 +10,10 @@ import {
 import "./style.css";
 import Playlist, { auth, session } from "./Playlist";
 import { discover, identity, type Track } from "./spotify";
+import { recommendDemo } from "./demo";
+const demo = import.meta.env.VITE_DEMO_DATA
+  ? JSON.parse(import.meta.env.VITE_DEMO_DATA)
+  : null;
 const savedKey = "vibematch:saved";
 function TrackRow({ track: t, saved, toggle, swap, disabled }: any) {
   const link = t.uri
@@ -36,6 +40,7 @@ function TrackRow({ track: t, saved, toggle, swap, disabled }: any) {
         <small>
           {t.uri ? t.reason : t.genre + " · " + t.match + "% mood match"}
         </small>
+        {t.reason && !t.uri && <small>{t.reason}</small>}
         <div className="tools">
           <a href={link} target="_blank" rel="noreferrer">
             {t.uri ? "Spotify ↗" : "Find on Spotify ↗"}
@@ -71,6 +76,7 @@ function App() {
   const [enabled, setEnabled] = useState(false);
   const [configured, setConfigured] = useState(false);
   React.useEffect(() => {
+    if (demo) return;
     fetch("/api/health", { cache: "no-store" })
       .then((r) => r.json())
       .then((h) => setConfigured(!!h.ai_configured))
@@ -163,7 +169,9 @@ function App() {
         );
       else
         setMessage(
-          "No more local picks. Try another mood or discover on Spotify.",
+          demo
+            ? "Try another mood for a fresh mix."
+            : "No more local picks. Try another mood or discover on Spotify.",
         );
       return;
     }
@@ -184,11 +192,18 @@ function App() {
   const [q, setQ] = useState(auth?.draft?.data.query || samples[0]),
     [data, setData] = useState<any>(auth?.draft?.data || null),
     [loading, setLoading] = useState(false);
-  const run = async () => {
+  const run = async (input = q) => {
     setLoading(true);
     try {
       setError("");
       setMessage("");
+      if (demo) {
+        setData({
+          ...recommendDemo(input.trim(), demo),
+          mixId: crypto.randomUUID(),
+        });
+        return;
+      }
       const response = await fetch("/api/recommend", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -234,21 +249,28 @@ function App() {
           <em>Find its sound.</em>
         </h1>
         <p className="lede">
-          Get six tracks, a title and a custom cover for your mood. Save the mix
-          to Spotify as a private playlist.
+          {demo
+            ? "Turn a mood into six tracks and a custom cover. Write in English or Chinese, or try a sample below."
+            : "Get six tracks, a title and a custom cover for your mood. Save the mix to Spotify as a private playlist."}
         </p>
-        <label className="mode">
-          <input
-            type="checkbox"
-            checked={enabled}
-            disabled={!configured || loading}
-            onChange={(e) => setEnabled(e.target.checked)}
-          />{" "}
-          Gemini AI ·{" "}
-          {configured
-            ? "Send only this mood description to Google"
-            : "Local mode · Gemini key not configured"}
-        </label>
+        {demo ? (
+          <p className="mode">
+            Live demo · No sign-in · Mood matching runs in your browser
+          </p>
+        ) : (
+          <label className="mode">
+            <input
+              type="checkbox"
+              checked={enabled}
+              disabled={!configured || loading}
+              onChange={(e) => setEnabled(e.target.checked)}
+            />{" "}
+            Gemini AI ·{" "}
+            {configured
+              ? "Send only this mood description to Google"
+              : "Local mode · Gemini key not configured"}
+          </label>
+        )}
         <div className="search">
           <textarea
             aria-label="Describe your mood in English or Chinese"
@@ -258,7 +280,7 @@ function App() {
           />
           <button
             disabled={busy || searching || loading || !q.trim()}
-            onClick={run}
+            onClick={() => run()}
           >
             {loading ? "Listening…" : "Match my vibe →"}
           </button>
@@ -266,7 +288,13 @@ function App() {
         {error && <p role="alert">{error}</p>}
         <div className="samples">
           {samples.map((s) => (
-            <button onClick={() => setQ(s)} key={s}>
+            <button
+              onClick={() => {
+                setQ(s);
+                if (demo) run(s);
+              }}
+              key={s}
+            >
               {s}
             </button>
           ))}
@@ -294,6 +322,7 @@ function App() {
                   : "No local mood match · Try this discovery mix instead.")}
           </p>
           <Playlist
+            demo={!!demo}
             configured={configured}
             key={data.mixId || data.query}
             data={data}
