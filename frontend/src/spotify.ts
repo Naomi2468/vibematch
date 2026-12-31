@@ -139,6 +139,8 @@ export async function discover(
       throw Error(
         res.status === 401
           ? "Session expired. Reconnect Spotify."
+          : res.status === 403
+            ? "Spotify access denied. Check the app’s approved test users. Your mix is unchanged."
           : res.status === 429
             ? "Spotify rate limit. Try again later."
             : "Spotify search unavailable (" + res.status + ").",
@@ -183,6 +185,8 @@ export async function publish(
   name: string,
   image: string,
   progress: (url: string) => void,
+  pendingId = "",
+  remember: (id: string) => void = () => {},
 ) {
   const body = image.split(",")[1];
   if (
@@ -194,11 +198,12 @@ export async function publish(
   async function api(path: string, method = "GET", data?: unknown) {
     const res = await fetch("https://api.spotify.com/v1/" + path, {
       method,
+      cache: "no-store",
       headers: {
         Authorization: "Bearer " + token,
-        "Content-Type": method === "PUT" ? "image/jpeg" : "application/json",
+        "Content-Type": path.endsWith("/images") ? "image/jpeg" : "application/json",
       },
-      body: method === "PUT" ? body : JSON.stringify(data),
+      body: path.endsWith("/images") ? body : JSON.stringify(data),
       signal: AbortSignal.timeout(15000),
     });
     if (!res.ok)
@@ -238,10 +243,35 @@ export async function publish(
     else missing.push(t.title);
   }
   if (!uris.length) throw Error("No exact matches found. No playlist created.");
-  const list = await api("me/playlists", "POST", { name, public: false });
-  progress("https://open.spotify.com/playlist/" + list.id);
-  const path = "playlists/" + list.id;
+  // A creation response can report public=false while a fresh GET says true.
+  const id = pendingId || (await api("me/playlists", "POST", {
+    name: "VibeMatch Draft", public: false, description: "",
+  })).id;
+  if (!id || !/^[a-zA-Z0-9]+$/.test(id)) throw Error("Invalid Spotify playlist ID.");
+  remember(id);
+  const path = "playlists/" + id;
+  const link = "https://open.spotify.com/playlist/" + id;
+  const read = () => api(path);
+  const privateList = (list: any) => list?.id === id && list.public === false;
+  let list = await read();
+  if (!privateList(list) && !pendingId) {
+    await api(path, "PUT", {public: false});
+    list = await read();
+  }
+  if (!privateList(list)) {
+    return "Export paused. Open the draft in Spotify, choose ••• → Make private, then return here to verify. No tracks or cover sent.";
+  }
+  if ((list.items?.total ?? list.tracks?.total) !== 0)
+    return "Export paused. Spotify must confirm the draft is empty before adding tracks.";
+  await api(path, "PUT", {name, description: "Created with VibeMatch", public:false});
+  if (!privateList(await read()))
+    return "Export paused after renaming. Check the draft’s privacy in Spotify before continuing.";
+  // Do not retry an ambiguous write automatically.
+  progress(link);
+  remember("");
   await api(path + "/items", "POST", { uris });
+  if (!privateList(await read()))
+    return "Tracks added, but privacy could not be verified again. Check Spotify now. Cover withheld.";
   let warning = "";
   try {
     await api(path + "/images", "PUT");
@@ -249,7 +279,7 @@ export async function publish(
     warning = "Cover upload failed. Download the cover and add it manually.";
   }
   return [
-    uris.length + " tracks added.",
+    uris.length + " tracks added. Spotify confirmed private visibility.",
     missing.length ? "Skipped: " + missing.join(", ") : "",
     warning,
   ]
