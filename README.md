@@ -1,6 +1,8 @@
 # VibeMatch
 
-**[Try the live demo ↗](https://vibematch-37y2.onrender.com/)** · No account or API key required
+**[Try the live demo ↗](https://vibematch-37y2.onrender.com/)** · No account or API key required · [Usage counters](#public-demo-analytics)
+
+![VibeMatch — Your mood. Your music.](frontend/vibematch-brand.jpg)
 
 ## Overview
 
@@ -13,6 +15,8 @@ Open [VibeMatch](https://vibematch-37y2.onrender.com/) and choose a sample for a
 1. Enter *a nostalgic night drive with a little energy* and select **Match my vibe**.
 2. Compare the **Vibe Map** with each track's match explanation. Swap a track or save a favorite.
 3. Rename the playlist, choose a **Cover Style**, and download the cover and track list. Choose **Another six** to refresh the selection or **Save mix card** to create a shareable JPEG.
+
+4. Choose **Share on X** to open a draft with your mix title and a link to VibeMatch. The link preview uses the same brand image for every mix. To show your own cover, attach the saved JPEG.
 
 The public demo ranks 120 curated tracks in your browser. Mood text stays on your device. Track links open Spotify search. [Run the full app locally](#getting-started) for Spotify catalog discovery, playlist export, and optional Gemini features.
 
@@ -115,6 +119,6 @@ For an invited tester build, set both VITE_SPOTIFY_BETA=1 and VITE_SPOTIFY_CLIEN
 
 [Page views](https://countapi.mileshilliard.com/api/v1/get/vibematch37y2_views) · [Mixes generated](https://countapi.mileshilliard.com/api/v1/get/vibematch37y2_mixes) · [Save card clicks](https://countapi.mileshilliard.com/api/v1/get/vibematch37y2_cards) · [X clicks](https://countapi.mileshilliard.com/api/v1/get/vibematch37y2_x)
 
-These links read aggregate counters without incrementing them. A missing key means no events recorded yet. Each page load counts, including repeat visits. Clicks do not confirm that a file was saved or a post published. Counts are public, approximate and can be modified by third parties. Blocking or rate limits may reduce totals.
+These links read aggregate counters without incrementing them. A missing key means no events recorded yet. Page views include repeat visits and testing. The counters do not measure unique visitors. Clicks do not confirm that a file was saved or a post published. Counts are public, approximate and can be modified by third parties. Blocking or rate limits may reduce totals.
 
 Only the public Render demo counts events. The browser contacts CountAPI without credentials or a referrer and sends only a fixed counter key. As with other network requests, the provider receives the IP address. No analytics cookies, mood text, playlist titles or Spotify details are used. Do Not Track and Global Privacy Control disable counting.
