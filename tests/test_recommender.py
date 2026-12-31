@@ -12,3 +12,11 @@ def test_ranked_and_diverse():
     assert len(result["recommendations"]) == 4
     assert all(0 <= x["match"] <= 100 for x in result["recommendations"])
     assert len({x["genre"] for x in result["recommendations"]}) >= 2
+
+
+def test_expanded_library():
+    from backend.data import TRACKS
+    from backend.recommender import DIMS
+    assert len(TRACKS) == len({t["id"] for t in TRACKS}) == 120
+    assert all(0 <= t[d] <= 1 for t in TRACKS for d in DIMS)
+    assert {"night","rain","nostalgic"} <= set(recommend("雨夜想家")["signals"])
