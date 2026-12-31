@@ -72,7 +72,6 @@ const samples = [
   "quietly hopeful after a difficult week",
   "nostalgic night drive with a little energy",
   "calm rainy morning for deep focus",
-  "下雨的夜晚，有点想家",
 ];
 function App() {
   const [enabled, setEnabled] = useState(false);
