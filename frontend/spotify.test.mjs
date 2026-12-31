@@ -10,7 +10,7 @@ test("catalog discovery mixes genres and exports the chosen URIs without searchi
       return Response.json({tracks:{items:batches.shift()}})
     }
     if(url.endsWith("/items"))assert.deepEqual(JSON.parse(opts.body).uris,["spotify:track:four","spotify:track:three"])
-    return Response.json({id:"mix"})
+    return Response.json({id:"mix",public:false,items:{total:0}})
   }
   const pool=await discover("test",["hopeful"],1)
   assert.deepEqual(pool.map(t=>t.title),["one","four","three","two"])
@@ -62,7 +62,7 @@ test("creates private playlist, skips unrelated songs and uploads JPEG", async (
           ],
         },
       });
-    return Response.json({ id: "abc" });
+    return Response.json({ id: "abc", public:false, items:{total:0} });
   };
   let link;
   const msg = await publish(
@@ -73,14 +73,16 @@ test("creates private playlist, skips unrelated songs and uploads JPEG", async (
     (v) => (link = v),
   );
   assert.match(msg, /Skipped/);
+  assert.match(msg, /confirmed private/);
   assert.equal(link, "https://open.spotify.com/playlist/abc");
   assert.deepEqual(JSON.parse(calls[2][1].body), {
-    name: "Still Water",
+    name: "VibeMatch Draft",
     public: false,
+    description: "",
   });
-  assert.deepEqual(JSON.parse(calls[3][1].body), { uris: ["spotify:track:1"] });
-  assert.equal(calls[4][1].method, "PUT");
-  assert.equal(calls[4][1].body, "YWJj");
+  assert.deepEqual(JSON.parse(calls[6][1].body), { uris: ["spotify:track:1"] });
+  assert.equal(calls[8][1].method, "PUT");
+  assert.equal(calls[8][1].body, "YWJj");
 });
 test("no matches means no writes", async () => {
   globalThis.fetch = async (_, opts) => {
@@ -97,7 +99,7 @@ test("cover failure preserves playlist link", async () => {
     url.endsWith("/images")
       ? new Response(null, { status: 403 })
       : Response.json({
-          id: "abc",
+          id: "abc", public:false, items:{total:0},
           tracks: {
             items: [
               {
@@ -114,4 +116,54 @@ test("cover failure preserves playlist link", async () => {
     /Cover upload failed/,
   );
   assert.ok(url);
+});
+test("a denied test account gets a clear message", async () => {
+  globalThis.fetch = async () => new Response(null, {status:403});
+  await assert.rejects(discover("test", ["rain"]), /approved test users/);
+});
+test("stale creation response pauses until same draft is private",async()=>{
+  let pending="", privateNow=false, writes=[];
+  globalThis.fetch=async(url,opts)=>{
+    if(opts.method!=="GET") writes.push([url,opts.body]);
+    return Response.json({id:"draft",public:url.endsWith("me/playlists")?false:!privateNow,items:{total:0}});
+  };
+  const save=()=>publish("token",[{uri:"spotify:track:x"}],"Secret",image,()=>{},pending,id=>pending=id);
+  assert.match(await save(), /paused/);
+  assert.equal(writes.length,2);
+  assert.deepEqual(JSON.parse(writes[1][1]),{public:false});
+  assert.ok(!JSON.stringify(writes).includes("Secret"));
+  assert.equal(pending,"draft");
+  assert.match(await save(),/paused/);
+  assert.equal(writes.length,2);
+  privateNow=true;
+  assert.match(await save(),/confirmed private/);
+  assert.equal(pending,"");
+  assert.equal(writes.filter(([url])=>url.endsWith("/items")).length,1);
+  assert.equal(writes.filter(([url])=>url.endsWith("me/playlists")).length,1);
+});
+test("missing privacy or nonempty draft never receives tracks",async()=>{
+  for (const state of [{public:null},{public:false,items:{total:1}},{public:false}]) {
+    globalThis.fetch=async(_,opts)=>{
+      assert.equal(opts.method,"GET");
+      return Response.json({id:"draft",...state});
+    };
+    assert.match(await publish("t",[{uri:"spotify:track:x"}],"X",image,()=>{},"draft"),/paused/);
+  }
+});
+test("automatic privacy correction succeeds before writing any content",async()=>{
+  let visible=true, updates=0;
+  globalThis.fetch=async(url,opts)=>{
+    if(url.endsWith("me/playlists")) return Response.json({id:"draft",public:false});
+    if(opts.method==="PUT" && url.endsWith("/draft")){
+      if(!updates++) {
+        assert.deepEqual(JSON.parse(opts.body),{public:false});
+        visible=false;
+      }
+      return new Response(null,{status:204});
+    }
+    if(opts.method==="POST") assert.equal(visible,false);
+    return Response.json({id:"draft",public:visible,items:{total:0}});
+  };
+  assert.match(await publish("t",[{uri:"spotify:track:a"}],"Secret",image,()=>{}),/confirmed private/);
+  assert.equal(updates,2);
 });
