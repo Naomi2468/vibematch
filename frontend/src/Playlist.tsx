@@ -1,9 +1,12 @@
+import Share from "./Share";
 import React, { useEffect, useMemo, useState } from "react";
 import { callback, connect, exchange, publish } from "./spotify";
 import { generateCover, styles } from "./cover";
 import { looks, autoLook, matchScene, renderCover } from "./library";
 
-export const auth = import.meta.env.VITE_DEMO_DATA ? null : callback();
+const spotifyBeta = import.meta.env.VITE_SPOTIFY_BETA === "1" &&
+  !!import.meta.env.VITE_SPOTIFY_CLIENT_ID;
+export const auth = !import.meta.env.VITE_DEMO_DATA || spotifyBeta ? callback() : null;
 export let session =
   auth?.code && !auth.error ? exchange(auth).catch(() => null) : null;
 function titleFor({ signals: s, mood: m, playlistName }: any) {
@@ -70,6 +73,7 @@ export default function Playlist({
   onBusy,
   searching,
   onDiscover,
+  nextSix,
   demo,
   configured,
 }: any) {
@@ -110,6 +114,7 @@ export default function Playlist({
     import.meta.env.VITE_SPOTIFY_CLIENT_ID || auth?.client || "",
   );
   const [busy, setBusy] = useState(false),
+    [pendingId, remember] = useState<string>(auth?.draft?.pendingId || ""),
     [url, setUrl] = useState(""),
     [note, setNote] = useState(""),
     [ready, setReady] = useState(false);
@@ -162,6 +167,7 @@ export default function Playlist({
           data,
           name,
           browse,
+          pendingId,
           look,
           scene,
           art: useArt ? art : null,
@@ -174,11 +180,13 @@ export default function Playlist({
       }
       setNote("Saving your selection…");
       setNote(
-        await publish(token, data.recommendations, name.trim(), cover, setUrl),
+        await publish(token, data.recommendations, name.trim(), cover, setUrl, pendingId, remember),
       );
     } catch (e) {
-      session = null;
-      setReady(false);
+      if (String(e).includes("expired")) {
+        session = null;
+        setReady(false);
+      }
       setNote(
         e instanceof Error
           ? e.message
@@ -208,7 +216,7 @@ export default function Playlist({
       </figure>
       <div>
         <p className="eyebrow">
-          {demo ? "YOUR MIX" : "YOUR PRIVATE MIX"} ·{" "}
+          YOUR MIX ·{" "}
           {data.recommendations.length} TRACKS
         </p>
         <input
@@ -312,8 +320,20 @@ export default function Playlist({
             )}
           </>
         )}
+        {(!demo || spotifyBeta) && (
+          <small style={{display:"block", marginTop:16}}>
+            {pendingId ? (
+              <a href={"https://open.spotify.com/playlist/" + pendingId} target="_blank" rel="noreferrer">Open draft in Spotify ↗</a>
+            ) : "Spotify export starts with an empty draft. We check its privacy before adding your mix."}
+          </small>
+        )}
         <div className="actions">
-          {!demo && (
+          {!data.live && (
+            <button disabled={locked || data.alternatives?.length < 6} onClick={nextSix}>
+              {data.alternatives?.length < 6 ? "Try another mood" : "Another six ↻"}
+            </button>
+          )}
+          {(!demo || spotifyBeta) && (
             <>
               <button
                 disabled={busy || searching || drawing}
@@ -361,7 +381,7 @@ export default function Playlist({
                   {busy
                     ? "Working…"
                     : ready
-                      ? "Save private playlist to Spotify"
+                      ? (pendingId ? "Verify privacy & finish export" : "Save playlist to Spotify")
                       : "Connect to export this mix"}
                 </button>
               )}
@@ -389,11 +409,14 @@ export default function Playlist({
             Track list ↓
           </a>
         </div>
+        {demo && !data.live && !pending && !drawing && (
+          <Share cover={cover} tracks={data.recommendations} name={name} />
+        )}
         <small role="status">
-          {note ||
+          {note || (demo ? (spotifyBeta ? "Spotify beta · Invited accounts only. Check your selection before saving." : "") :
             (ready
-              ? "Connected. Save to create a private playlist."
-              : "Preview and edit the title before saving.")}
+              ? "Connected. Ready to check playlist privacy."
+              : "Preview and edit the title before saving."))}
         </small>
       </div>
     </section>

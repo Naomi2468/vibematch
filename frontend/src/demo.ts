@@ -65,9 +65,9 @@ export function recommendDemo(
       },
     };
   });
-  const ranked = [];
+  const ranked: Array<Record<string, any>> = [];
   const utility = (row: (typeof pool)[number]) =>
-    row.score - 0.12 * row.similarity - 0.075 * row.repeats;
+    row.score - (ranked.slice(-5).some(t => t.artist === row.item.artist) ? 0.5 : 0) - 0.12 * row.similarity - 0.075 * row.repeats;
   while (pool.length) {
     const pick = pool.reduce((a, b) => (utility(b) > utility(a) ? b : a));
     pool.splice(pool.indexOf(pick), 1);
@@ -87,6 +87,7 @@ export function recommendDemo(
     recommendations: ranked.slice(0, 6),
     alternatives: ranked.slice(6),
     playlistName: signals.length ? undefined : "Open Horizons",
+    genres: signals.length ? undefined : ["indie pop", "soul", "electronic"],
     method: "Mood similarity and genre diversity",
   };
 }

@@ -241,3 +241,6 @@ for genre, values, tags, songs in PROFILES:
                 ),
             )
         )
+
+from .collection import expand
+expand(TRACKS)

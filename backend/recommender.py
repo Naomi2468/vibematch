@@ -39,8 +39,8 @@ ALIASES = {
     "calm": "安静 平静 放松 舒缓 chill relaxing quiet relaxed",
     "sad": "伤心 难过 失落 悲伤 depressed empty melancholy",
     "lonely": "孤独 寂寞 alone missing",
-    "nostalgic": "怀旧 回忆 想念 怀念 nostalgia miss memories",
-    "night": "夜晚 晚上 深夜 midnight",
+    "nostalgic": "想家 怀旧 回忆 想念 怀念 nostalgia miss memories",
+    "night": "夜晚 晚上 深夜 夜里 夜 雨夜 开车 midnight driving drive",
     "focused": "专注 学习 工作 focus study studying coding",
     "rain": "雨 rainy raining",
     "romantic": "浪漫 恋爱 love tender",
@@ -83,17 +83,25 @@ def recommend(text, limit=6, profile=None):
         )
         candidates.append((score, track, vector))
     selected = []
+    similarities = {track["id"]: 0.0 for _, track, _ in candidates}
+    genres = {}
     while candidates and len(selected) < limit:
         best = max(
             candidates,
             key=lambda row: (
                 row[0]
-                - 0.12 * max((cosine(row[2], x[2]) for x in selected), default=0)
-                - 0.075 * sum(row[1]["genre"] == x[1]["genre"] for x in selected)
+                - 0.12 * similarities[row[1]["id"]]
+                - 0.5 * any(row[1]["artist"] == x[1]["artist"] for x in selected[-5:])
+                - 0.075 * genres.get(row[1]["genre"], 0)
             ),
         )
         candidates.remove(best)
         selected.append(best)
+        genre = best[1]["genre"]
+        genres[genre] = genres.get(genre, 0) + 1
+        for _, other, vector in candidates:
+            key = other["id"]
+            similarities[key] = max(similarities[key], cosine(vector, best[2]))
     results = []
     for score, track, _ in selected:
         item = dict(track)

@@ -1,3 +1,4 @@
+import {count, countEnabled} from "./metrics";
 import React, { useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -71,6 +72,7 @@ const samples = [
   "quietly hopeful after a difficult week",
   "nostalgic night drive with a little energy",
   "calm rainy morning for deep focus",
+  "下雨的夜晚，有点想家",
 ];
 function App() {
   const [enabled, setEnabled] = useState(false);
@@ -202,6 +204,7 @@ function App() {
           ...recommendDemo(input.trim(), demo),
           mixId: crypto.randomUUID(),
         });
+        count("mixes");
         return;
       }
       const response = await fetch("/api/recommend", {
@@ -242,7 +245,7 @@ function App() {
         <span>Emotion-aware music discovery</span>
       </nav>
       <section className="hero">
-        <p className="eyebrow">SEMANTIC MUSIC INTELLIGENCE</p>
+        <p className="eyebrow">MOOD TO PLAYLIST</p>
         <h1>
           Describe the moment.
           <br />
@@ -250,12 +253,12 @@ function App() {
         </h1>
         <p className="lede">
           {demo
-            ? "Turn a mood into six tracks and a custom cover. Write in English or Chinese, or try a sample below."
-            : "Get six tracks, a title and a custom cover for your mood. Save the mix to Spotify as a private playlist."}
+            ? `Get six picks from ${demo.tracks.length} handpicked tracks, then share your mix with a custom cover.`
+            : "Get six tracks, a title and a custom cover for your mood. Save the mix to Spotify."}
         </p>
         {demo ? (
           <p className="mode">
-            Live demo · No sign-in · Mood matching runs in your browser
+            Free · No sign-in · Your mood stays in this browser
           </p>
         ) : (
           <label className="mode">
@@ -328,6 +331,13 @@ function App() {
             data={data}
             onBusy={setBusy}
             searching={searching || loading}
+            nextSix={() => {
+              if (data.live || data.alternatives.length < 6) return;
+              const picks = data.alternatives.slice(0,6);
+              setMessage("");
+              setData({...data, recommendations:picks, alternatives:data.alternatives.slice(6),
+                history:[...(data.history || data.recommendations.map(identity)), ...picks.map(identity)]});
+            }}
             onDiscover={browse}
           />
           {message && <p role="status">{message}</p>}
@@ -362,7 +372,16 @@ function App() {
           </div>
         </section>
       )}
+      {countEnabled && <footer style={{padding:"28px 0",fontSize:13,lineHeight:1.6}}>
+        <details><summary style={{cursor:"pointer"}}>Privacy &amp; visit counts</summary>
+          We use CountAPI for public totals of page loads, mixes, card downloads and X clicks.
+          It receives standard network information such as your IP address. We send no mood text,
+          playlist titles, identifiers or referrer. Enable Do Not Track or Global Privacy Control to opt out.
+        </details>
+      </footer>}
     </main>
   );
 }
 createRoot(document.getElementById("root")!).render(<App />);
+
+count("views");
