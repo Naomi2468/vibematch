@@ -54,7 +54,7 @@ export default function Share({cover, tracks, name}: {cover:string; tracks:Track
   }, [cover, tracks]);
   const params = new URLSearchParams({
     text: "My six-track mix: “" + (name.trim() || "Untitled") + "” 🎧\nWhat does your day sound like?",
-    url: site,
+    url: site + "?v=2",
   });
   return <div className="sharing">
     {card === "error" ? <span role="alert">Couldn’t create the card. Try another cover.</span> :
