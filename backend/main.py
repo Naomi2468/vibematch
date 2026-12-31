@@ -5,6 +5,7 @@ from .mood_ai import infer, get_key, MODEL
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from .recommender import recommend
+from .data import TRACKS
 from .cover import CoverRequest, create_cover, MODEL as IMAGE_MODEL
 
 app = FastAPI(title="VibeMatch API", version="1.0.0")
@@ -46,7 +47,7 @@ def mix(body: MoodRequest, request: Request):
     if request.headers.get("content-type", "").split(";")[0] != "application/json":
         raise HTTPException(415, "JSON required")
     profile, status = infer(body.q) if body.use_ai else (None, "local")
-    result = recommend(body.q, limit=36, profile=profile)
+    result = recommend(body.q, limit=len(TRACKS), profile=profile)
     result["analysis"] = status
     if profile:
         result.update(
@@ -67,7 +68,7 @@ def mix(body: MoodRequest, request: Request):
 
 @app.get("/api/recommend")
 def recommendations(q: str = Query(min_length=2, max_length=300)):
-    return recommend(q, limit=36)
+    return recommend(q, limit=len(TRACKS))
 
 
 DIST = Path(__file__).resolve().parents[1] / "frontend" / "dist"
